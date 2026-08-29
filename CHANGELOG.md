@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Helm chart's ClusterRole was missing the `pods` permission, wedging instances in `Migrating`.** The chart shipped a hand-maintained copy of the operator's ClusterRole that had drifted from the generated one: it granted no `get`/`list`/`watch` on `pods`, which the operator needs to report pod-level failures (added in 0.10.0). The Pod informer could never sync, so the `langfuseinstance` controller stopped reconciling and the CR sat at `phase: Migrating` with `MigrationsComplete=False` — permanently, and misleadingly, since the deployment itself had succeeded: the migration Job completed, both pods were running, and the web endpoint served traffic. The only visible cause was a `pods is forbidden` error repeating in the operator log. Anything gating on the CR status waited forever. Helm installs of 0.10.0 were affected; OLM and `make deploy` installs, which use the generated role, were not.
+
 ## [0.10.0] - 2026-07-20
 
 ### Deprecated

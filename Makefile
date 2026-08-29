@@ -98,12 +98,24 @@ HELM_CHART_DIR ?= deploy/charts/langfuse-operator
 manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
 	$(CONTROLLER_GEN) rbac:roleName=manager-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
 	@$(MAKE) sync-helm-crds
+	@$(MAKE) sync-helm-rbac
 
 .PHONY: sync-helm-crds
 sync-helm-crds: ## Copy generated CRDs into the Helm chart crds/ directory.
 	@mkdir -p $(HELM_CHART_DIR)/crds
 	@cp config/crd/bases/*.yaml $(HELM_CHART_DIR)/crds/
 	@echo "Synced CRDs to $(HELM_CHART_DIR)/crds/"
+
+# The chart's ClusterRole is a hand-written template, so controller-gen cannot
+# reach it and a new +kubebuilder:rbac marker would otherwise land in
+# config/rbac/role.yaml while the chart users install stays behind.
+.PHONY: sync-helm-rbac
+sync-helm-rbac: ## Regenerate the Helm chart ClusterRole rules from config/rbac/role.yaml.
+	@go run ./hack/synchelmrbac .
+
+.PHONY: verify-helm-rbac
+verify-helm-rbac: ## Fail if the Helm chart ClusterRole has drifted from config/rbac/role.yaml.
+	@go run ./hack/synchelmrbac -check .
 
 .PHONY: generate
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.

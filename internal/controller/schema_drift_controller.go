@@ -31,6 +31,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	v1alpha1 "github.com/PalenaAI/langfuse-operator/api/v1alpha1"
+	"github.com/PalenaAI/langfuse-operator/internal/langfuse"
 )
 
 const defaultSchemaDriftCheckIntervalMinutes = 60
@@ -128,7 +129,7 @@ func (r *SchemaDriftController) Reconcile(ctx context.Context, req ctrl.Request)
 			Status: metav1.ConditionFalse,
 			Reason: "TablesMissing",
 			Message: fmt.Sprintf("Expected Langfuse tables missing from ClickHouse database %q: %s.%s",
-				defaultClickHouseDatabase, strings.Join(missing, ", "), repairNote),
+				langfuse.ClickHouseDatabase(instance), strings.Join(missing, ", "), repairNote),
 			ObservedGeneration: instance.Generation,
 		})
 
@@ -139,7 +140,7 @@ func (r *SchemaDriftController) Reconcile(ctx context.Context, req ctrl.Request)
 			Status: metav1.ConditionTrue,
 			Reason: "NoDriftDetected",
 			Message: fmt.Sprintf("All %d expected Langfuse tables present in database %q (next check in %dm)",
-				len(expectedClickHouseTables), defaultClickHouseDatabase, checkInterval),
+				len(expectedClickHouseTables), langfuse.ClickHouseDatabase(instance), checkInterval),
 			ObservedGeneration: instance.Generation,
 		})
 	}
@@ -174,8 +175,10 @@ func (r *SchemaDriftController) findMissingTables(ctx context.Context, instance 
 		return nil, err
 	}
 
-	rows, err := ch.queryRows(ctx, fmt.Sprintf(
-		"SELECT name FROM system.tables WHERE database = '%s'", defaultClickHouseDatabase))
+	// currentDatabase() resolves to the database the client selected, so the
+	// configured name is never interpolated into SQL.
+	rows, err := ch.queryRows(ctx,
+		"SELECT name FROM system.tables WHERE database = currentDatabase()")
 	if err != nil {
 		return nil, err
 	}

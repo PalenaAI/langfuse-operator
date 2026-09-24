@@ -29,14 +29,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1alpha1 "github.com/PalenaAI/langfuse-operator/api/v1alpha1"
+	"github.com/PalenaAI/langfuse-operator/internal/langfuse"
 )
 
 // clickHouseQueryTimeout bounds a single DDL/query round-trip. Retention ALTERs
 // are metadata-only operations, so they return quickly even on large tables.
 const clickHouseQueryTimeout = 15 * time.Second
-
-// defaultClickHouseDatabase matches Langfuse's CLICKHOUSE_DB default.
-const defaultClickHouseDatabase = "default"
 
 // clickHouseClient executes statements against ClickHouse's HTTP interface.
 //
@@ -81,7 +79,7 @@ func newClickHouseClient(ctx context.Context, c client.Client, instance *v1alpha
 		endpoint: endpoint,
 		user:     user,
 		password: password,
-		database: defaultClickHouseDatabase,
+		database: langfuse.ClickHouseDatabase(instance),
 		http:     httpClient,
 	}, nil
 }

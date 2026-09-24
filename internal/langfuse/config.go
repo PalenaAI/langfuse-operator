@@ -380,6 +380,12 @@ func addClickHouseEnv(cfg *Config, instance *v1alpha1.LangfuseInstance) {
 	// Default to single-node mode; clustering requires ZooKeeper/Keeper
 	cfg.CommonEnv = append(cfg.CommonEnv, envVar("CLICKHOUSE_CLUSTER_ENABLED", "false"))
 
+	// Only emitted when set, so existing instances keep an unchanged pod
+	// template (and are not rolled) when the operator is upgraded.
+	if ch.Database != "" {
+		cfg.CommonEnv = append(cfg.CommonEnv, envVar("CLICKHOUSE_DB", ch.Database))
+	}
+
 	switch {
 	case ch.Managed != nil:
 		// Managed ClickHouse — credentials from generated or referenced secret
@@ -627,6 +633,18 @@ func azureBlobEndpoint(azure *v1alpha1.AzureBlobSpec) string {
 		return azure.Endpoint
 	}
 	return fmt.Sprintf("https://%s.blob.core.windows.net", azure.StorageAccountName)
+}
+
+// DefaultClickHouseDatabase matches Langfuse's CLICKHOUSE_DB default.
+const DefaultClickHouseDatabase = "default"
+
+// ClickHouseDatabase returns the ClickHouse database Langfuse uses for an
+// instance: spec.clickhouse.database, or Langfuse's default when unset.
+func ClickHouseDatabase(instance *v1alpha1.LangfuseInstance) string {
+	if instance.Spec.ClickHouse != nil && instance.Spec.ClickHouse.Database != "" {
+		return instance.Spec.ClickHouse.Database
+	}
+	return DefaultClickHouseDatabase
 }
 
 // GeneratedSecretName returns the name of the auto-generated secrets Secret.

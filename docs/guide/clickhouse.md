@@ -31,6 +31,27 @@ spec:
 For single-node ClickHouse deployments, the operator automatically sets `CLICKHOUSE_CLUSTER_ENABLED=false` to avoid `ON CLUSTER` DDL errors that require ZooKeeper/Keeper.
 :::
 
+### Database name
+
+Langfuse stores its tables in the ClickHouse database named by `CLICKHOUSE_DB`, which defaults to `default`. To use a dedicated database — for example on a shared ClickHouse cluster — set `database`:
+
+```yaml
+spec:
+  clickhouse:
+    database: langfuse
+    external:
+      secretRef:
+        name: langfuse-clickhouse
+```
+
+The operator passes it to Web, Worker, and the migration Job, and uses it for its own retention TTLs and schema drift checks.
+
+::: warning Create the database first
+Langfuse's migrations do **not** create the database. With external ClickHouse, create it before deploying (`CREATE DATABASE IF NOT EXISTS langfuse`) and grant the configured user access to it. With managed ClickHouse, the operator creates it on pod start.
+:::
+
+Changing `database` on a running instance points Langfuse at an empty database — migrations recreate the schema there, but existing traces stay in the old database. Move the data yourself before switching.
+
 ## Managed
 
 ::: danger Deprecated — removed in 0.11.0

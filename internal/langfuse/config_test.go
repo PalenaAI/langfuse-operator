@@ -888,6 +888,51 @@ func TestBuildConfig_ClickHouseTLS_DisabledByDefault(t *testing.T) {
 	}
 }
 
+func TestBuildConfig_ClickHouseDatabase(t *testing.T) {
+	instance := minimalInstance()
+	instance.Spec.ClickHouse = &v1alpha1.ClickHouseSpec{
+		Database: "langfuse",
+		External: &v1alpha1.ExternalClickHouseSpec{
+			SecretRef: v1alpha1.SecretKeysRef{Name: "ch-creds", Keys: map[string]string{"url": "url"}},
+		},
+	}
+
+	cfg, err := BuildConfig(instance)
+	if err != nil {
+		t.Fatalf("BuildConfig() error: %v", err)
+	}
+
+	// CommonEnv reaches web, worker, and the migration Job alike.
+	if e, ok := envByName(cfg.CommonEnv, "CLICKHOUSE_DB"); !ok || e.Value != "langfuse" {
+		t.Errorf("CLICKHOUSE_DB = %q (found=%v), want langfuse", e.Value, ok)
+	}
+	if got := ClickHouseDatabase(instance); got != "langfuse" {
+		t.Errorf("ClickHouseDatabase() = %q, want langfuse", got)
+	}
+}
+
+// Unset must not emit CLICKHOUSE_DB, so upgrading the operator leaves existing
+// pod templates unchanged instead of rolling every instance.
+func TestBuildConfig_ClickHouseDatabase_UnsetByDefault(t *testing.T) {
+	instance := minimalInstance()
+	instance.Spec.ClickHouse = &v1alpha1.ClickHouseSpec{
+		External: &v1alpha1.ExternalClickHouseSpec{
+			SecretRef: v1alpha1.SecretKeysRef{Name: "ch-creds", Keys: map[string]string{"url": "url"}},
+		},
+	}
+
+	cfg, err := BuildConfig(instance)
+	if err != nil {
+		t.Fatalf("BuildConfig() error: %v", err)
+	}
+	if _, ok := envByName(cfg.CommonEnv, "CLICKHOUSE_DB"); ok {
+		t.Error("CLICKHOUSE_DB should not be set when spec.clickhouse.database is empty")
+	}
+	if got := ClickHouseDatabase(instance); got != DefaultClickHouseDatabase {
+		t.Errorf("ClickHouseDatabase() = %q, want %q", got, DefaultClickHouseDatabase)
+	}
+}
+
 func TestBuildConfig_PostgresTLS_VerifyFull(t *testing.T) {
 	instance := minimalInstance()
 	instance.Spec.Database = &v1alpha1.DatabaseSpec{

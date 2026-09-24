@@ -132,6 +132,7 @@ Deploys and manages the complete Langfuse stack: Web, Worker, and all dependent 
 |---|---|---|
 | `external` | *ExternalClickHouseSpec | External ClickHouse (recommended for production) |
 | `managed` | *ManagedClickHouseSpec | Single-node StatefulSet (dev / preview only — no replication, no backups) |
+| `database` | string | Database Langfuse stores its tables in (`CLICKHOUSE_DB`). Defaults to `default`. Must match `^[A-Za-z_][A-Za-z0-9_]*$`. Must already exist for `external`; created automatically for `managed`. Also used by retention and schema drift checks. |
 | `encryption` | *ClickHouseEncryptionSpec | Encryption settings |
 | `retention` | *RetentionSpec | Data retention policies |
 | `schemaDrift` | *SchemaDriftSpec | Schema drift detection |

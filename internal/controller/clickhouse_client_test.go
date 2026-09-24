@@ -12,6 +12,7 @@ package controller
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1alpha1 "github.com/PalenaAI/langfuse-operator/api/v1alpha1"
+	"github.com/PalenaAI/langfuse-operator/internal/langfuse"
 )
 
 func chInstance() *v1alpha1.LangfuseInstance {
@@ -82,8 +84,65 @@ func TestClickHouseClient_ExecSendsAuthAndQuery(t *testing.T) {
 	if gotUser != "default" || gotKey != "s3cret" {
 		t.Errorf("auth headers = %q/%q, want default/s3cret", gotUser, gotKey)
 	}
-	if gotDB != defaultClickHouseDatabase {
-		t.Errorf("database header = %q, want %q", gotDB, defaultClickHouseDatabase)
+	if gotDB != langfuse.DefaultClickHouseDatabase {
+		t.Errorf("database header = %q, want %q", gotDB, langfuse.DefaultClickHouseDatabase)
+	}
+}
+
+// Retention ALTERs are unqualified, so the database header decides which
+// database they hit — it must follow spec.clickhouse.database.
+func TestClickHouseClient_UsesConfiguredDatabase(t *testing.T) {
+	var gotDB string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotDB = r.Header.Get("X-ClickHouse-Database")
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer srv.Close()
+
+	instance := chInstance()
+	instance.Spec.ClickHouse.Database = "langfuse"
+
+	ch, err := newClickHouseClient(context.Background(), newFakeClient(t, chSecret(srv.URL)), instance)
+	if err != nil {
+		t.Fatalf("newClickHouseClient() error: %v", err)
+	}
+	if _, err := ch.exec(context.Background(), "SELECT 1"); err != nil {
+		t.Fatalf("exec() error: %v", err)
+	}
+	if gotDB != "langfuse" {
+		t.Errorf("database header = %q, want %q", gotDB, "langfuse")
+	}
+}
+
+// The schema drift check must inspect the configured database without
+// interpolating its name into SQL.
+func TestSchemaDrift_FindMissingTablesUsesSelectedDatabase(t *testing.T) {
+	var gotBody, gotDB string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		gotDB = r.Header.Get("X-ClickHouse-Database")
+		_, _ = w.Write([]byte("traces\nobservations\n"))
+	}))
+	defer srv.Close()
+
+	instance := chInstance()
+	instance.Spec.ClickHouse.Database = "langfuse"
+	r := &SchemaDriftController{Client: newFakeClient(t, chSecret(srv.URL))}
+
+	missing, err := r.findMissingTables(context.Background(), instance)
+	if err != nil {
+		t.Fatalf("findMissingTables() error: %v", err)
+	}
+
+	if gotDB != "langfuse" {
+		t.Errorf("database header = %q, want %q", gotDB, "langfuse")
+	}
+	if !strings.Contains(gotBody, "currentDatabase()") || strings.Contains(gotBody, "'langfuse'") {
+		t.Errorf("query = %q, want it to filter on currentDatabase() without interpolating the name", gotBody)
+	}
+	if strings.Join(missing, ",") != "scores,schema_migrations" {
+		t.Errorf("missing = %v, want [scores schema_migrations]", missing)
 	}
 }
 

@@ -535,6 +535,14 @@ type ClickHouseSpec struct {
 	// External references an external ClickHouse instance.
 	// +optional
 	External *ExternalClickHouseSpec `json:"external,omitempty"`
+	// Database is the ClickHouse database Langfuse stores its tables in
+	// (CLICKHOUSE_DB). Defaults to "default" when unset. Langfuse does not
+	// create the database: with external ClickHouse it must already exist;
+	// with managed ClickHouse the operator creates it on startup.
+	// +kubebuilder:validation:MaxLength=255
+	// +kubebuilder:validation:Pattern=`^[A-Za-z_][A-Za-z0-9_]*$`
+	// +optional
+	Database string `json:"database,omitempty"`
 	// Encryption configures ClickHouse encryption settings.
 	// +optional
 	Encryption *ClickHouseEncryptionSpec `json:"encryption,omitempty"`

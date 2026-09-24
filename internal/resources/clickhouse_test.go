@@ -272,6 +272,46 @@ func TestBuildClickHouseStatefulSet_DefaultAuthSecret(t *testing.T) {
 	}
 }
 
+func TestBuildClickHouseStatefulSet_Database(t *testing.T) {
+	tests := []struct {
+		name     string
+		database string
+		wantDB   string // "" means CLICKHOUSE_DB must be absent
+	}{
+		{name: "unset", database: "", wantDB: ""},
+		{name: "explicit default", database: "default", wantDB: ""},
+		{name: "custom", database: "langfuse", wantDB: "langfuse"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			instance := clickHouseInstance()
+			instance.Spec.ClickHouse.Database = tt.database
+			sts := BuildClickHouseStatefulSet(instance)
+
+			env := map[string]string{}
+			for _, e := range sts.Spec.Template.Spec.Containers[0].Env {
+				env[e.Name] = e.Value
+			}
+
+			db, hasDB := env["CLICKHOUSE_DB"]
+			initdb, hasInitdb := env["CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS"]
+			if tt.wantDB == "" {
+				if hasDB || hasInitdb {
+					t.Errorf("expected no CLICKHOUSE_DB/initdb env, got %q/%q", db, initdb)
+				}
+				return
+			}
+			if db != tt.wantDB {
+				t.Errorf("CLICKHOUSE_DB = %q, want %q", db, tt.wantDB)
+			}
+			// Without this the image skips CREATE DATABASE on a non-empty volume.
+			if initdb != "1" {
+				t.Errorf("CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS = %q, want 1", initdb)
+			}
+		})
+	}
+}
+
 func TestBuildClickHouseStatefulSet_CustomAuthSecret(t *testing.T) {
 	instance := clickHouseInstance()
 	instance.Spec.ClickHouse.Managed.Auth = &v1alpha1.ClickHouseAuthSpec{

@@ -279,7 +279,7 @@ func clickHouseEnvVars(instance *v1alpha1.LangfuseInstance) []corev1.EnvVar {
 		}
 	}
 
-	return []corev1.EnvVar{
+	env := []corev1.EnvVar{
 		{
 			Name: "CLICKHOUSE_USER",
 			ValueFrom: &corev1.EnvVarSource{
@@ -299,6 +299,18 @@ func clickHouseEnvVars(instance *v1alpha1.LangfuseInstance) []corev1.EnvVar {
 			},
 		},
 	}
+
+	// The image creates CLICKHOUSE_DB only while initialising an empty data
+	// directory; always running init (CREATE DATABASE IF NOT EXISTS) also
+	// covers a database name changed on an existing volume.
+	if db := instance.Spec.ClickHouse.Database; db != "" && db != langfuse.DefaultClickHouseDatabase {
+		env = append(env,
+			corev1.EnvVar{Name: "CLICKHOUSE_DB", Value: db},
+			corev1.EnvVar{Name: "CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS", Value: "1"},
+		)
+	}
+
+	return env
 }
 
 // clickHouseResources maps a resource preset (small, medium, large) to concrete

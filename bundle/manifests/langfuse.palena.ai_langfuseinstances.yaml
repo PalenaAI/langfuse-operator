@@ -455,6 +455,15 @@ spec:
               clickhouse:
                 description: ClickHouse configures ClickHouse.
                 properties:
+                  database:
+                    description: |-
+                      Database is the ClickHouse database Langfuse stores its tables in
+                      (CLICKHOUSE_DB). Defaults to "default" when unset. Langfuse does not
+                      create the database: with external ClickHouse it must already exist;
+                      with managed ClickHouse the operator creates it on startup.
+                    maxLength: 255
+                    pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                    type: string
                   encryption:
                     description: Encryption configures ClickHouse encryption settings.
                     properties:

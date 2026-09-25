@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-09-24
+
 ### Added
 
 - **`spec.clickhouse.database` selects the ClickHouse database Langfuse uses.** Previously the operator always used the `default` database, so Langfuse could not be pointed at a dedicated database on a shared ClickHouse. The value is passed to Langfuse as `CLICKHOUSE_DB` (Web, Worker, and the migration Job) and is also used by the operator's retention TTLs and schema drift checks. For external ClickHouse the database must already exist — Langfuse's migrations do not create it; for managed ClickHouse the operator creates it. Leaving the field unset keeps the current behavior and does not restart existing instances. See [docs/guide/clickhouse.md](docs/guide/clickhouse.md#database-name).

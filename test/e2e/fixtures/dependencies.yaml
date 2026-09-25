@@ -116,8 +116,12 @@ spec:
         app: minio
     spec:
       containers:
+        # MinIO no longer publishes public images (docker.io/minio/* and
+        # quay.io/minio/* now require auth); Chainguard's build is what
+        # Langfuse's own docker-compose uses. It runs as UID 65532, so /data
+        # must be a writable volume.
         - name: minio
-          image: minio/minio:latest
+          image: cgr.dev/chainguard/minio:latest
           args: ["server", "/data", "--console-address", ":9001"]
           env:
             - name: MINIO_ROOT_USER
@@ -135,6 +139,12 @@ spec:
               port: 9000
             initialDelaySeconds: 5
             periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -208,8 +218,12 @@ spec:
           image: busybox:1.36
           command: ["sh", "-c", "until wget -qO- http://minio:9000/minio/health/ready; do sleep 2; done"]
       containers:
+        # The Chainguard MinIO image also ships mc and a shell.
         - name: mc
-          image: minio/mc:latest
+          image: cgr.dev/chainguard/minio:latest
+          env:
+            - name: MC_CONFIG_DIR # HOME is not writable for UID 65532
+              value: /tmp/.mc
           command:
             - /bin/sh
             - -c
